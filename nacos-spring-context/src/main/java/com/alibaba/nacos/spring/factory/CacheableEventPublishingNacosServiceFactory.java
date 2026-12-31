@@ -33,8 +33,12 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.alibaba.nacos.api.NacosFactory;
+import com.alibaba.nacos.api.ai.AiService;
+import com.alibaba.nacos.api.ai.AiFactory;
 import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.exception.NacosException;
+import com.alibaba.nacos.api.lock.LockService;
+import com.alibaba.nacos.api.lock.NacosLockFactory;
 import com.alibaba.nacos.api.naming.NamingMaintainService;
 import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.spring.context.event.config.EventPublishingConfigService;
@@ -59,6 +63,12 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 	private final Map<String, NamingMaintainService> maintainServiceCache = new LinkedHashMap<String, NamingMaintainService>(
 			2);
 
+	private final Map<String, AiService> aiServicesCache = new LinkedHashMap<String, AiService>(
+			2);
+
+	private final Map<String, LockService> lockServicesCache = new LinkedHashMap<String, LockService>(
+			2);
+
 	private final LinkedList<DeferServiceHolder> deferServiceCache = new LinkedList<DeferServiceHolder>();
 
 	private ConfigurableApplicationContext context;
@@ -66,12 +76,14 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 	private ExecutorService nacosConfigListenerExecutor;
 
 	private Map<ServiceType, AbstractCreateWorker> createWorkerManager = new HashMap<ServiceType, AbstractCreateWorker>(
-			3);
+			5);
 
 	public CacheableEventPublishingNacosServiceFactory() {
 		createWorkerManager.put(ServiceType.CONFIG, new ConfigCreateWorker());
 		createWorkerManager.put(ServiceType.NAMING, new NamingCreateWorker());
 		createWorkerManager.put(ServiceType.MAINTAIN, new MaintainCreateWorker());
+		createWorkerManager.put(ServiceType.AI, new AiCreateWorker());
+		createWorkerManager.put(ServiceType.LOCK, new LockCreateWorker());
 		createWorkerManager = Collections.unmodifiableMap(createWorkerManager);
 	}
 
@@ -110,6 +122,20 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 				.run(copy, null);
 	}
 
+	@Override
+	public AiService createAiService(Properties properties) throws NacosException {
+		Properties copy = new Properties();
+		copy.putAll(properties);
+		return (AiService) createWorkerManager.get(ServiceType.AI).run(copy, null);
+	}
+
+	@Override
+	public LockService createLockService(Properties properties) throws NacosException {
+		Properties copy = new Properties();
+		copy.putAll(properties);
+		return (LockService) createWorkerManager.get(ServiceType.LOCK).run(copy, null);
+	}
+
 	public <T> T deferCreateService(T service, Properties properties) {
 		DeferServiceHolder serviceHolder = new DeferServiceHolder();
 		serviceHolder.setHolder(service);
@@ -145,10 +171,31 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 
 	public void setApplicationContext(ApplicationContext applicationContext)
 			throws BeansException {
-		this.context = (ConfigurableApplicationContext) applicationContext;
+		ConfigurableApplicationContext newContext = (ConfigurableApplicationContext) applicationContext;
+		boolean contextChanged = this.context != newContext;
+		this.context = newContext;
 		this.nacosConfigListenerExecutor = getSingleton().nacosConfigListenerExecutor == null
 				? getNacosConfigListenerExecutorIfPresent(applicationContext)
 				: getSingleton().nacosConfigListenerExecutor;
+		if (contextChanged) {
+			rebindConfigServices(newContext);
+		}
+	}
+
+	/**
+	 * Rebind the cached {@link ConfigService ConfigServices} to the new
+	 * {@link ApplicationContext}, so that the config events are published to the current
+	 * context rather than the one which created the {@link ConfigService}.
+	 *
+	 * @param applicationContext the new {@link ApplicationContext}
+	 */
+	private void rebindConfigServices(ConfigurableApplicationContext applicationContext) {
+		for (ConfigService configService : configServicesCache.values()) {
+			if (configService instanceof EventPublishingConfigService) {
+				((EventPublishingConfigService) configService)
+						.setApplicationContext(applicationContext);
+			}
+		}
 	}
 
 	@Override
@@ -166,6 +213,16 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 		return maintainServiceCache.values();
 	}
 
+	@Override
+	public Collection<AiService> getAiServices() {
+		return aiServicesCache.values();
+	}
+
+	@Override
+	public Collection<LockService> getLockServices() {
+		return lockServicesCache.values();
+	}
+
 	private static enum ServiceType {
 
 		/**
@@ -181,7 +238,17 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 		/**
 		 * Maintain
 		 */
-		MAINTAIN
+		MAINTAIN,
+
+		/**
+		 * AI (Nacos 3.x)
+		 */
+		AI,
+
+		/**
+		 * Lock (Nacos 3.x)
+		 */
+		LOCK
 
 	}
 
@@ -245,6 +312,15 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 			String cacheKey = identify(properties);
 			ConfigService configService = configServicesCache.get(cacheKey);
 
+			// The cached ConfigService might have been shut down when a previous
+			// ApplicationContext was closed (its destroy() invokes shutDown()), in which case
+			// it can no longer deliver config listener notifications. Evict it so that a
+			// fresh ConfigService is created instead of returning a dead one.
+			if (configService != null && isDestroyed(configService)) {
+				configServicesCache.remove(cacheKey);
+				configService = null;
+			}
+
 			if (configService == null) {
 				if (service == null) {
 					service = NacosFactory.createConfigService(properties);
@@ -255,6 +331,11 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 				configServicesCache.put(cacheKey, configService);
 			}
 			return configService;
+		}
+
+		private boolean isDestroyed(ConfigService configService) {
+			return configService instanceof EventPublishingConfigService
+					&& ((EventPublishingConfigService) configService).isDestroyed();
 		}
 	}
 
@@ -301,6 +382,50 @@ public class CacheableEventPublishingNacosServiceFactory implements NacosService
 				maintainServiceCache.put(cacheKey, namingMaintainService);
 			}
 			return namingMaintainService;
+		}
+	}
+
+	class AiCreateWorker extends AbstractCreateWorker<AiService> {
+
+		AiCreateWorker() {
+		}
+
+		@Override
+		public AiService run(Properties properties, AiService service)
+				throws NacosException {
+			String cacheKey = identify(properties);
+			AiService aiService = aiServicesCache.get(cacheKey);
+
+			if (aiService == null) {
+				if (service == null) {
+					service = AiFactory.createAiService(properties);
+				}
+				aiService = new DelegatingAiService(service, properties);
+				aiServicesCache.put(cacheKey, aiService);
+			}
+			return aiService;
+		}
+	}
+
+	class LockCreateWorker extends AbstractCreateWorker<LockService> {
+
+		LockCreateWorker() {
+		}
+
+		@Override
+		public LockService run(Properties properties, LockService service)
+				throws NacosException {
+			String cacheKey = identify(properties);
+			LockService lockService = lockServicesCache.get(cacheKey);
+
+			if (lockService == null) {
+				if (service == null) {
+					service = NacosLockFactory.createLockService(properties);
+				}
+				lockService = new DelegatingLockService(service, properties);
+				lockServicesCache.put(cacheKey, lockService);
+			}
+			return lockService;
 		}
 	}
 

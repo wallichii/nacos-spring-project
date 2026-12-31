@@ -118,7 +118,11 @@ public class NacosConfigListenerMethodProcessorTest
 	public void testPublishConfig() throws NacosException, InterruptedException {
 		configService.publishConfig(DATA_ID, DEFAULT_GROUP, "9527");
 
-		Thread.sleep(3000);
+		long deadline = System.currentTimeMillis() + 15 * 1000L;
+		while (System.currentTimeMillis() < deadline
+				&& listeners.getDoubleValue() == null) {
+			Thread.sleep(100L);
+		}
 
 		assertNull(listeners.getIntegerValue()); // asserts true
 		assertEquals(Double.valueOf(9527), listeners.getDoubleValue()); // asserts true

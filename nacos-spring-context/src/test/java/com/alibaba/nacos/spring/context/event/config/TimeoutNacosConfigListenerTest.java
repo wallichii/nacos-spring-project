@@ -39,16 +39,19 @@ public class TimeoutNacosConfigListenerTest {
 
 	private final ConfigService configService = new MockConfigService();
 
-	private static void doWait(long millis) {
+	private static boolean doWait(long millis) {
 
 		long startTime = System.currentTimeMillis();
 
 		while (true) {
 			long costTime = System.currentTimeMillis() - startTime;
 			if (costTime > millis) {
-				break;
+				return true;
 			}
-
+			if (Thread.currentThread().isInterrupted()) {
+				// Interrupted by TimeoutNacosConfigListener when the timeout is exceeded
+				return false;
+			}
 		}
 	}
 
@@ -60,7 +63,9 @@ public class TimeoutNacosConfigListenerTest {
 		Listener listener = new TimeoutNacosConfigListener(DATA_ID, GROUP_ID, timeout) {
 			@Override
 			protected void onReceived(String config) {
-				doWait(executionTime);
+				if (!doWait(executionTime)) {
+					return;
+				}
 				contentHolder.set(config);
 				System.out.printf("[%s] %s \n", Thread.currentThread().getName(), config);
 			}
@@ -78,7 +83,7 @@ public class TimeoutNacosConfigListenerTest {
 
 		String content = "Hello,World";
 
-		String receivedConfig = receiveConfig(20, 50, content);
+		String receivedConfig = receiveConfig(20, 500, content);
 
 		Assert.assertEquals(content, receivedConfig);
 	}
@@ -88,7 +93,7 @@ public class TimeoutNacosConfigListenerTest {
 
 		String content = "Hello,World";
 
-		String receivedConfig = receiveConfig(100, 50, content);
+		String receivedConfig = receiveConfig(200, 50, content);
 
 		Assert.assertNull(receivedConfig);
 

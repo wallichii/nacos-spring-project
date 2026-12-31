@@ -16,9 +16,11 @@
     <packaging>war</packaging>
 
     <dependencies>
+        <!-- Provided by the Servlet 6.1+ container (e.g. Tomcat 11) -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework</groupId>
@@ -36,35 +38,11 @@
             <groupId>${project.groupId}</groupId>
             <artifactId>nacos-spring-context</artifactId>
         </dependency>
+        <!-- Jackson is used by PojoNacosConfigConverter / PojoNacosConfigListener -->
         <dependency>
-            <groupId>${project.groupId}</groupId>
-            <artifactId>nacos-embedded-webserver</artifactId>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
         </dependency>
     </dependencies>
-
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.tomcat.maven</groupId>
-                <artifactId>tomcat7-maven-plugin</artifactId>
-                <version>2.1</version>
-                <executions>
-                    <execution>
-                        <id>tomcat-run</id>
-                        <goals>
-                            <!-- 最终打包成可执行的jar包 -->
-                            <goal>exec-war-only</goal>
-                        </goals>
-                        <phase>package</phase>
-                        <configuration>
-                            <!-- ServletContext 路径 -->
-                            <path>/</path>
-                            <buildDirectory>${user.dir}/target</buildDirectory>
-                            <finalName>${project.artifactId}.war</finalName>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
 </project>
+

@@ -34,7 +34,7 @@ public class PojoNacosConfigConverter implements NacosConfigConverter<Pojo> {
 
 	@Override
 	public boolean canConvert(Class<Pojo> targetType) {
-		return objectMapper.canSerialize(targetType);
+		return true;
 	}
 
 	@Override

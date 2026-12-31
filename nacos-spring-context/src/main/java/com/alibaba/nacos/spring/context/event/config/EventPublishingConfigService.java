@@ -18,7 +18,9 @@
 package com.alibaba.nacos.spring.context.event.config;
 
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Future;
 
 import com.alibaba.nacos.api.config.filter.IConfigFilter;
 import org.springframework.beans.factory.DisposableBean;
@@ -26,6 +28,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.alibaba.nacos.api.config.ConfigService;
+import com.alibaba.nacos.api.config.listener.FuzzyWatchEventWatcher;
 import com.alibaba.nacos.api.config.listener.Listener;
 import com.alibaba.nacos.api.exception.NacosException;
 import com.alibaba.nacos.spring.context.event.DeferredApplicationEventPublisher;
@@ -42,11 +45,13 @@ public class EventPublishingConfigService
 
 	private final ConfigService configService;
 
-	private final ApplicationEventPublisher applicationEventPublisher;
+	private volatile ApplicationEventPublisher applicationEventPublisher;
 
 	private final Executor executor;
 
 	private final Properties properties;
+
+	private volatile boolean destroyed = false;
 
 	public EventPublishingConfigService(ConfigService configService,
 			Properties properties, ConfigurableApplicationContext context,
@@ -55,6 +60,22 @@ public class EventPublishingConfigService
 		this.properties = properties;
 		this.applicationEventPublisher = new DeferredApplicationEventPublisher(context);
 		this.executor = executor;
+	}
+
+	/**
+	 * Rebind the {@link ApplicationEventPublisher} to the given {@link ConfigurableApplicationContext}.
+	 * <p>
+	 * A {@link EventPublishingConfigService} is cached by the
+	 * {@link com.alibaba.nacos.spring.factory.CacheableEventPublishingNacosServiceFactory} and may
+	 * be shared by multiple {@link org.springframework.context.ApplicationContext} instances
+	 * created in the same JVM. Without rebinding, the events would always be published to
+	 * the context that created this service (which may have been closed already).
+	 *
+	 * @param context the new {@link ConfigurableApplicationContext}
+	 * @since 3.0.0
+	 */
+	public void setApplicationContext(ConfigurableApplicationContext context) {
+		this.applicationEventPublisher = new DeferredApplicationEventPublisher(context);
 	}
 
 	@Override
@@ -165,8 +186,56 @@ public class EventPublishingConfigService
 	}
 
 	@Override
+	public void fuzzyWatch(String groupName, FuzzyWatchEventWatcher listener)
+			throws NacosException {
+		configService.fuzzyWatch(groupName, listener);
+	}
+
+	@Override
+	public void fuzzyWatch(String dataIdPattern, String groupName,
+			FuzzyWatchEventWatcher listener) throws NacosException {
+		configService.fuzzyWatch(dataIdPattern, groupName, listener);
+	}
+
+	@Override
+	public Future<Set<String>> fuzzyWatchWithGroupKeys(String groupName,
+			FuzzyWatchEventWatcher listener) throws NacosException {
+		return configService.fuzzyWatchWithGroupKeys(groupName, listener);
+	}
+
+	@Override
+	public Future<Set<String>> fuzzyWatchWithGroupKeys(String dataIdPattern,
+			String groupName, FuzzyWatchEventWatcher listener) throws NacosException {
+		return configService.fuzzyWatchWithGroupKeys(dataIdPattern, groupName, listener);
+	}
+
+	@Override
+	public void cancelFuzzyWatch(String groupName, FuzzyWatchEventWatcher listener)
+			throws NacosException {
+		configService.cancelFuzzyWatch(groupName, listener);
+	}
+
+	@Override
+	public void cancelFuzzyWatch(String dataIdPattern, String groupName,
+			FuzzyWatchEventWatcher listener) throws NacosException {
+		configService.cancelFuzzyWatch(dataIdPattern, groupName, listener);
+	}
+
+	@Override
 	public void shutDown() throws NacosException {
+		destroyed = true;
 		configService.shutDown();
+	}
+
+	/**
+	 * Whether this {@link ConfigService} has been shut down and therefore can no longer
+	 * serve requests such as config listeners.
+	 *
+	 * @return {@code true} if {@link #shutDown()} has been invoked
+	 * @since 3.0.0
+	 */
+	public boolean isDestroyed() {
+		return destroyed;
 	}
 
 	private void publishEvent(NacosConfigEvent nacosConfigEvent) {

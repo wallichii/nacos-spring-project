@@ -19,11 +19,14 @@
 
 package com.alibaba.nacos.spring.factory;
 
-import com.alibaba.nacos.api.exception.NacosException;
+import com.alibaba.nacos.api.naming.NamingMaintainService;
+import com.alibaba.nacos.api.naming.pojo.Instance;
 import com.alibaba.nacos.api.naming.pojo.Service;
-import com.alibaba.nacos.client.naming.NacosNamingMaintainService;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mockito.Mockito;
+
+import java.util.Properties;
 
 /**
  * {@link DelegatingNamingMaintainService} Test
@@ -31,10 +34,29 @@ import org.junit.Test;
  * @date 2023/9/28
  */
 public class DelegatingNamingMaintainServiceTest {
+
     @Test
-    public void testNamingMaintainService() throws NacosException {
-        NacosNamingMaintainService namingMaintainService = new NacosNamingMaintainService("10.116.0.51:30804");
-//        Service service = namingMaintainService.queryService("example");
-//        Assert.assertNotNull(service);
+    public void testNamingMaintainService() throws Exception {
+        NamingMaintainService delegate = Mockito.mock(NamingMaintainService.class);
+        Instance instance = new Instance();
+        instance.setIp("127.0.0.1");
+        instance.setPort(8080);
+        Service service = new Service();
+        service.setName("example");
+
+        Mockito.when(delegate.queryService("example")).thenReturn(service);
+        Mockito.when(delegate.deleteService("example")).thenReturn(Boolean.TRUE);
+
+        DelegatingNamingMaintainService maintainService
+                = new DelegatingNamingMaintainService(delegate, new Properties());
+
+        maintainService.updateInstance("example", instance);
+        Mockito.verify(delegate).updateInstance("example", instance);
+
+        Assert.assertSame(service, maintainService.queryService("example"));
+        Assert.assertTrue(maintainService.deleteService("example"));
+
+        maintainService.shutDown();
+        Mockito.verify(delegate).shutDown();
     }
 }

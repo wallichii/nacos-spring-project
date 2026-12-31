@@ -127,6 +127,11 @@ public class CacheableEventPublishingNacosServiceFactoryTest
 	}
 
 	@Override
+	protected boolean requiresLiveNacosServer() {
+		return false;
+	}
+
+	@Override
 	protected String getServerAddressPropertyName() {
 		return "server.addr";
 	}

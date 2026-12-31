@@ -21,12 +21,15 @@ import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.Future;
 
 import com.alibaba.nacos.api.config.filter.IConfigFilter;
 import org.springframework.util.CollectionUtils;
 
 import com.alibaba.nacos.api.config.ConfigService;
+import com.alibaba.nacos.api.config.listener.FuzzyWatchEventWatcher;
 import com.alibaba.nacos.api.config.listener.Listener;
 import com.alibaba.nacos.api.exception.NacosException;
 
@@ -204,6 +207,38 @@ public class MockConfigService implements ConfigService {
 	@Override
 	public void shutDown() throws NacosException {
 
+	}
+
+	@Override
+	public void fuzzyWatch(String groupName, FuzzyWatchEventWatcher listener)
+			throws NacosException {
+	}
+
+	@Override
+	public void fuzzyWatch(String dataIdPattern, String groupName,
+			FuzzyWatchEventWatcher listener) throws NacosException {
+	}
+
+	@Override
+	public Future<Set<String>> fuzzyWatchWithGroupKeys(String groupName,
+			FuzzyWatchEventWatcher listener) throws NacosException {
+		return null;
+	}
+
+	@Override
+	public Future<Set<String>> fuzzyWatchWithGroupKeys(String dataIdPattern,
+			String groupName, FuzzyWatchEventWatcher listener) throws NacosException {
+		return null;
+	}
+
+	@Override
+	public void cancelFuzzyWatch(String groupName, FuzzyWatchEventWatcher listener)
+			throws NacosException {
+	}
+
+	@Override
+	public void cancelFuzzyWatch(String dataIdPattern, String groupName,
+			FuzzyWatchEventWatcher listener) throws NacosException {
 	}
 
 	private String createKey(String dataId, String groupId) {

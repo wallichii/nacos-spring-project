@@ -103,7 +103,12 @@ public class NacosPropertySourceJsonTest
 
 		configService.publishConfig(DATA_ID, DEFAULT_GROUP, newConfigStr);
 
-		Thread.sleep(2000);
+		// wait until the auto-refreshed value is applied
+		long deadline = System.currentTimeMillis() + 15 * 1000L;
+		while (System.currentTimeMillis() < deadline
+				&& !"refresh this is test".equals(app.b)) {
+			Thread.sleep(100L);
+		}
 
 		Assert.assertEquals("liaochuntao", app.a);
 		Assert.assertEquals("refresh this is test", app.b);

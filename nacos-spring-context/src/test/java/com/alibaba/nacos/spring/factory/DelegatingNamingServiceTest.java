@@ -19,13 +19,15 @@
 
 package com.alibaba.nacos.spring.factory;
 
-import com.alibaba.nacos.api.exception.NacosException;
+import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.api.naming.pojo.Instance;
-import com.alibaba.nacos.client.naming.NacosNamingService;
 import org.junit.Assert;
 import org.junit.Test;
+import org.mockito.Mockito;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Properties;
 
 /**
  * {@link DelegatingNamingService} Test
@@ -33,11 +35,36 @@ import java.util.List;
  * @date 2023/9/28
  */
 public class DelegatingNamingServiceTest {
+
     @Test
-    public void testNamingService() throws NacosException {
-        NacosNamingService nacosNamingService = new NacosNamingService("10.116.0.51:30804");
-        List<Instance> instances = nacosNamingService.getAllInstances("public");
-        System.out.println(instances);
-        Assert.assertNotNull(instances);
+    public void testNamingService() throws Exception {
+        NamingService delegate = Mockito.mock(NamingService.class);
+        Instance instance = new Instance();
+        instance.setIp("127.0.0.1");
+        instance.setPort(8080);
+        List<Instance> instances = Collections.singletonList(instance);
+
+        Mockito.when(delegate.getAllInstances("example")).thenReturn(instances);
+        Mockito.when(delegate.selectOneHealthyInstance("example")).thenReturn(instance);
+        Mockito.when(delegate.getServerStatus()).thenReturn("UP");
+
+        DelegatingNamingService namingService = new DelegatingNamingService(delegate,
+                new Properties());
+
+        namingService.registerInstance("example", instance);
+        Mockito.verify(delegate).registerInstance("example", instance);
+
+        namingService.deregisterInstance("example", instance);
+        Mockito.verify(delegate).deregisterInstance("example", instance);
+
+        List<Instance> result = namingService.getAllInstances("example");
+        Assert.assertNotNull(result);
+        Assert.assertEquals(1, result.size());
+        Assert.assertSame(instance, result.get(0));
+        Assert.assertSame(instance, namingService.selectOneHealthyInstance("example"));
+        Assert.assertEquals("UP", namingService.getServerStatus());
+
+        namingService.destroy();
+        Mockito.verify(delegate).shutDown();
     }
 }

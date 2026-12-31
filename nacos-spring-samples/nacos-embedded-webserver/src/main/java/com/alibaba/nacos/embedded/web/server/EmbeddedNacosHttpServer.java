@@ -24,11 +24,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 import com.alibaba.nacos.api.common.Constants;
-import com.alibaba.nacos.client.utils.ParamUtil;
+import com.alibaba.nacos.client.utils.ClientBasicParamUtil;
 import com.sun.net.httpserver.HttpServer;
 
 /**
- * Embedded Nacos HTTP Server
+ * Embedded Nacos HTTP Server.
+ * <p>
+ * <b>Legacy:</b> serves the Nacos 1.x config HTTP protocol only. nacos-client 2.x/3.x
+ * uses gRPC for config/naming, so this server cannot serve a nacos-client 3.x client. It
+ * is retained for legacy test/demo purposes only.
  *
  * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @since 0.1.0
@@ -39,7 +43,7 @@ public class EmbeddedNacosHttpServer {
 
 	private final int port;
 
-	private final String path = "/" + ParamUtil.getDefaultContextPath()
+	private final String path = "/" + ClientBasicParamUtil.getDefaultContextPath()
 			+ Constants.CONFIG_CONTROLLER_PATH;
 
 	private final ExecutorService executorService = Executors.newSingleThreadExecutor();
@@ -57,6 +61,7 @@ public class EmbeddedNacosHttpServer {
 	public EmbeddedNacosHttpServer(int port) throws IOException {
 		this.httpServer = HttpServer.create(new InetSocketAddress(port), 0);
 		this.port = port;
+		this.nacosConfigHttpHandler = new NacosConfigHttpHandler();
 	}
 
 	public int getPort() {

@@ -71,7 +71,12 @@ public class ChineseConfigTest extends AbstractNacosHttpServerTestExecutionListe
         configService.publishConfig(DATA_ID, DEFAULT_GROUP, "cfg.ch1=" + CH1_VALUE + LINE_SEPARATOR
                 + "cfg.ch2=" + CH2_VALUE);
 
-        Thread.sleep(1000);
+        // wait until the auto-refreshed values are applied
+        long deadline = System.currentTimeMillis() + 15 * 1000L;
+        while (System.currentTimeMillis() < deadline
+                && !CH1_VALUE.equals(cfgBean.ch1)) {
+            Thread.sleep(100L);
+        }
 
         Assert.assertEquals(CH1_VALUE, cfgBean.ch1);
         Assert.assertEquals(CH2_VALUE, cfgBean.ch2);

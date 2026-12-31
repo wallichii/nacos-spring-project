@@ -55,6 +55,8 @@ import com.alibaba.nacos.spring.util.NacosUtils;
 public class NacosConfigListenerTest
 		extends AbstractNacosHttpServerTestExecutionListener {
 
+	private static final long RECEIVE_TIMEOUT_MILLIS = 30 * 1000L;
+
 	private static volatile String content = "";
 	private static volatile boolean receiveOne = false;
 	private static volatile boolean receiveTwo = false;
@@ -70,8 +72,8 @@ public class NacosConfigListenerTest
 	@NacosConfigListener(dataId = "com.alibaba.nacos.example.properties", timeout = 2000L)
 	public void onMessage(String config) {
 		System.out.println("onMessage: " + config);
-		receiveOne = true;
 		content = config;
+		receiveOne = true;
 	}
 
 	@NacosConfigListener(dataId = "convert_map.properties", timeout = 2000L)
@@ -111,9 +113,13 @@ public class NacosConfigListenerTest
 			e.printStackTrace();
 		}
 		Assert.assertTrue(result);
-		while (!receiveOne && !receiveTwo && !receiveThree) {
-			TimeUnit.SECONDS.sleep(3);
+		long deadline = System.currentTimeMillis() + RECEIVE_TIMEOUT_MILLIS;
+		while (!receiveOne && !receiveTwo && !receiveThree
+				&& System.currentTimeMillis() < deadline) {
+			TimeUnit.SECONDS.sleep(1);
 		}
+		Assert.assertTrue("No NacosConfigListener callback was triggered in "
+				+ RECEIVE_TIMEOUT_MILLIS + " ms", receiveOne || receiveTwo || receiveThree);
 		Assert.assertEquals("" + currentTimeMillis, content);
 	}
 

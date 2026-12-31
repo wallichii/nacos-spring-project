@@ -18,8 +18,8 @@
 package com.alibaba.nacos.spring.convert.converter.config;
 
 import com.alibaba.nacos.api.config.convert.NacosConfigConverter;
-import com.alibaba.nacos.common.utils.JacksonUtils;
 import com.alibaba.nacos.spring.test.User;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * {@link User} {@link NacosConfigConverter}.
@@ -29,6 +29,8 @@ import com.alibaba.nacos.spring.test.User;
  */
 public class UserNacosConfigConverter implements NacosConfigConverter<User> {
 
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
 	@Override
 	public boolean canConvert(Class<User> targetType) {
 		return true;
@@ -37,6 +39,10 @@ public class UserNacosConfigConverter implements NacosConfigConverter<User> {
 	@Override
 
 	public User convert(String source) {
-		return JacksonUtils.toObj(source, User.class);
+		try {
+			return OBJECT_MAPPER.readValue(source, User.class);
+		} catch (Exception e) {
+			throw new RuntimeException("Failed to parse config JSON", e);
+		}
 	}
 }

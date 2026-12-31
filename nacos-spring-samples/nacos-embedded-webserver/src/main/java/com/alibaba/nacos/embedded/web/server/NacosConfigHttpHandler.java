@@ -53,6 +53,11 @@ import com.sun.net.httpserver.HttpHandler;
  * <li>{@link #GROUP_ID_PARAM_NAME}</li>
  * <li>{@link #CONTENT_PARAM_NAME}</li>
  * </ul>
+ * <p>
+ * <b>Legacy:</b> this handler implements the Nacos 1.x config HTTP protocol (GET / POST /
+ * long-polling via {@code Listening-Configs}). nacos-client 2.x/3.x talks to the server
+ * over gRPC for config and naming, so this embedded server is <b>not</b> compatible with
+ * nacos-client 3.x and is retained only for legacy test/demo purposes.
  *
  * @author <a href="mailto:mercyblitz@gmail.com">Mercy</a>
  * @since 0.1.0
@@ -321,7 +326,7 @@ public class NacosConfigHttpHandler implements HttpHandler {
 		Map<String, String> params = new HashMap<String, String>();
 		String[] parts = StringUtils.delimitedListToStringArray(queryString, "&");
 		for (String part : parts) {
-			if (StringUtils.isEmpty(part)) {
+			if (!StringUtils.hasLength(part)) {
 				continue;
 			}
 			String[] nameAndValue = StringUtils.split(part, "=");

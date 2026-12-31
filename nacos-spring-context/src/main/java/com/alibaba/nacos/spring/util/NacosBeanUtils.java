@@ -46,7 +46,9 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.env.PropertyResolver;
 
 import com.alibaba.nacos.spring.beans.factory.annotation.AnnotationNacosInjectedBeanPostProcessor;
+import com.alibaba.nacos.spring.beans.factory.annotation.AiServiceBeanBuilder;
 import com.alibaba.nacos.spring.beans.factory.annotation.ConfigServiceBeanBuilder;
+import com.alibaba.nacos.spring.beans.factory.annotation.LockServiceBeanBuilder;
 import com.alibaba.nacos.spring.beans.factory.annotation.NamingMaintainServiceBeanBuilder;
 import com.alibaba.nacos.spring.beans.factory.annotation.NamingServiceBeanBuilder;
 import com.alibaba.nacos.spring.context.annotation.config.NacosConfigListenerMethodProcessor;
@@ -96,6 +98,20 @@ public abstract class NacosBeanUtils {
 	 */
 	public static final String MAINTAIN_GLOBAL_NACOS_PROPERTIES_BEAN_NAME = GLOBAL_NACOS_PROPERTIES_BEAN_NAME
 			+ "$maintain";
+
+	/**
+	 * The bean name of global Nacos {@link Properties} for AI (Nacos 3.x new)
+	 * @since 3.0.0
+	 */
+	public static final String AI_GLOBAL_NACOS_PROPERTIES_BEAN_NAME = GLOBAL_NACOS_PROPERTIES_BEAN_NAME
+			+ "$ai";
+
+	/**
+	 * The bean name of global Nacos {@link Properties} for Lock (Nacos 3.x new)
+	 * @since 3.0.0
+	 */
+	public static final String LOCK_GLOBAL_NACOS_PROPERTIES_BEAN_NAME = GLOBAL_NACOS_PROPERTIES_BEAN_NAME
+			+ "$lock";
 
 	/**
 	 * The bean name of {@link Executor} for Nacos Config Listener
@@ -205,9 +221,35 @@ public abstract class NacosBeanUtils {
 	 */
 	public static boolean isBeanDefinitionPresent(BeanDefinitionRegistry registry,
 			String beanName, Class<?> targetBeanClass) {
-		String[] beanNames = BeanUtils.getBeanNames((ListableBeanFactory) registry,
-				targetBeanClass);
+		ListableBeanFactory beanFactory = resolveListableBeanFactory(registry);
+		if (beanFactory == null) {
+			return registry.containsBeanDefinition(beanName);
+		}
+		String[] beanNames = BeanUtils.getBeanNames(beanFactory, targetBeanClass);
 		return ArrayUtils.contains(beanNames, beanName);
+	}
+
+	/**
+	 * Resolve the underlying {@link ListableBeanFactory} which does not assert the
+	 * ApplicationContext has been refreshed.
+	 * <p>
+	 * Spring Framework 7 makes {@code AbstractApplicationContext#getBeanNamesForType}
+	 * assert that the context is active, which fails when bean definitions are being
+	 * registered (e.g. while parsing XML) before the context has been refreshed. Using the
+	 * underlying bean factory avoids that check.
+	 *
+	 * @param registry {@link BeanDefinitionRegistry}
+	 * @return the underlying {@link ListableBeanFactory}, or {@code null} if unavailable
+	 */
+	private static ListableBeanFactory resolveListableBeanFactory(
+			BeanDefinitionRegistry registry) {
+		if (registry instanceof AbstractApplicationContext) {
+			return ((AbstractApplicationContext) registry).getBeanFactory();
+		}
+		if (registry instanceof ListableBeanFactory) {
+			return (ListableBeanFactory) registry;
+		}
+		return null;
 	}
 
 	/**
@@ -380,6 +422,8 @@ public abstract class NacosBeanUtils {
 		registerNacosApplicationContextHolder(registry);
 		// Register AnnotationNacosInjectedBeanPostProcessor Bean
 		registerAnnotationNacosInjectedBeanPostProcessor(registry);
+		// Register AI/Lock service bean builders (Nacos 3.x new)
+		registerNacosAiBeans(registry);
 	}
 
 	/**
@@ -446,6 +490,39 @@ public abstract class NacosBeanUtils {
 	public static void registerNacosDiscoveryBeans(BeanDefinitionRegistry registry) {
 		registerNamingServiceBeanBuilder(registry);
 		registerNamingMaintainServiceBeanBuilder(registry);
+	}
+
+	/**
+	 * Register Nacos AI Beans (Nacos 3.x new).
+	 *
+	 * @param registry {@link BeanDefinitionRegistry}
+	 * @since 3.0.0
+	 */
+	public static void registerNacosAiBeans(BeanDefinitionRegistry registry) {
+		registerAiServiceBeanBuilder(registry);
+		registerLockServiceBeanBuilder(registry);
+	}
+
+	/**
+	 * Register {@link AiServiceBeanBuilder} Bean (Nacos 3.x new).
+	 *
+	 * @param registry {@link BeanDefinitionRegistry}
+	 * @since 3.0.0
+	 */
+	public static void registerAiServiceBeanBuilder(BeanDefinitionRegistry registry) {
+		registerInfrastructureBeanIfAbsent(registry, AiServiceBeanBuilder.BEAN_NAME,
+				AiServiceBeanBuilder.class);
+	}
+
+	/**
+	 * Register {@link LockServiceBeanBuilder} Bean (Nacos 3.x new).
+	 *
+	 * @param registry {@link BeanDefinitionRegistry}
+	 * @since 3.0.0
+	 */
+	public static void registerLockServiceBeanBuilder(BeanDefinitionRegistry registry) {
+		registerInfrastructureBeanIfAbsent(registry, LockServiceBeanBuilder.BEAN_NAME,
+				LockServiceBeanBuilder.class);
 	}
 
 	/**
@@ -576,6 +653,34 @@ public abstract class NacosBeanUtils {
 			BeanFactory beanFactory) throws NoSuchBeanDefinitionException {
 		return beanFactory.getBean(NamingMaintainServiceBeanBuilder.BEAN_NAME,
 				NamingMaintainServiceBeanBuilder.class);
+	}
+
+	/**
+	 * Get {@link AiServiceBeanBuilder} Bean (Nacos 3.x new).
+	 *
+	 * @param beanFactory {@link BeanFactory}
+	 * @return {@link AiServiceBeanBuilder} Bean
+	 * @throws NoSuchBeanDefinitionException if there is no such bean definition
+	 * @since 3.0.0
+	 */
+	public static AiServiceBeanBuilder getAiServiceBeanBuilder(BeanFactory beanFactory)
+			throws NoSuchBeanDefinitionException {
+		return beanFactory.getBean(AiServiceBeanBuilder.BEAN_NAME,
+				AiServiceBeanBuilder.class);
+	}
+
+	/**
+	 * Get {@link LockServiceBeanBuilder} Bean (Nacos 3.x new).
+	 *
+	 * @param beanFactory {@link BeanFactory}
+	 * @return {@link LockServiceBeanBuilder} Bean
+	 * @throws NoSuchBeanDefinitionException if there is no such bean definition
+	 * @since 3.0.0
+	 */
+	public static LockServiceBeanBuilder getLockServiceBeanBuilder(BeanFactory beanFactory)
+			throws NoSuchBeanDefinitionException {
+		return beanFactory.getBean(LockServiceBeanBuilder.BEAN_NAME,
+				LockServiceBeanBuilder.class);
 	}
 
 }

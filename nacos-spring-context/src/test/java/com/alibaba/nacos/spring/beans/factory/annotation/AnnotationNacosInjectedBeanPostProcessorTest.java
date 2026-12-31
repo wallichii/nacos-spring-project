@@ -92,8 +92,20 @@ public class AnnotationNacosInjectedBeanPostProcessorTest
     }
 
     @Test
-    public void test() throws NacosException {
+    public void test() throws NacosException, InterruptedException {
         boolean r = configService.publishConfig(DATA_ID, GROUP_ID, CONTENT);
-        Assert.assertEquals(CONTENT, configService.getConfig(DATA_ID, GROUP_ID, 5000));
+        Assert.assertTrue(r);
+        // The Nacos 3.x server dumps a published config into its in-memory cache
+        // asynchronously, so the new content might not be visible immediately.
+        String content = null;
+        long deadline = System.currentTimeMillis() + 15 * 1000L;
+        while (System.currentTimeMillis() < deadline) {
+            content = configService.getConfig(DATA_ID, GROUP_ID, 5000);
+            if (CONTENT.equals(content)) {
+                break;
+            }
+            Thread.sleep(100L);
+        }
+        Assert.assertEquals(CONTENT, content);
     }
 }

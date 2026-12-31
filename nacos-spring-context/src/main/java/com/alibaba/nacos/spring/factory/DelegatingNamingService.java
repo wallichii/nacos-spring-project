@@ -20,6 +20,7 @@ package com.alibaba.nacos.spring.factory;
 import com.alibaba.nacos.api.exception.NacosException;
 import com.alibaba.nacos.api.naming.NamingService;
 import com.alibaba.nacos.api.naming.listener.EventListener;
+import com.alibaba.nacos.api.naming.listener.FuzzyWatchEventWatcher;
 import com.alibaba.nacos.api.naming.pojo.Instance;
 import com.alibaba.nacos.api.naming.pojo.ListView;
 import com.alibaba.nacos.api.naming.pojo.ServiceInfo;
@@ -30,6 +31,7 @@ import org.springframework.beans.factory.DisposableBean;
 
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.Future;
 
 /**
  * Delegating {@link NamingService} with {@link NacosServiceMetaData}.
@@ -347,6 +349,43 @@ class DelegatingNamingService
     @Override
     public void unsubscribe(String s, String s1, NamingSelector namingSelector, EventListener eventListener) throws NacosException {
         delegate.unsubscribe(s, s1, namingSelector, eventListener);
+    }
+
+    @Override
+    public void fuzzyWatch(String groupNamePattern, FuzzyWatchEventWatcher listener)
+            throws NacosException {
+        delegate.fuzzyWatch(groupNamePattern, listener);
+    }
+
+    @Override
+    public void fuzzyWatch(String serviceNamePattern, String groupNamePattern,
+                           FuzzyWatchEventWatcher listener) throws NacosException {
+        delegate.fuzzyWatch(serviceNamePattern, groupNamePattern, listener);
+    }
+
+    @Override
+    public Future<ListView<String>> fuzzyWatchWithServiceKeys(String groupNamePattern,
+                                                              FuzzyWatchEventWatcher listener) throws NacosException {
+        return delegate.fuzzyWatchWithServiceKeys(groupNamePattern, listener);
+    }
+
+    @Override
+    public Future<ListView<String>> fuzzyWatchWithServiceKeys(String serviceNamePattern,
+                                                              String groupNamePattern,
+                                                              FuzzyWatchEventWatcher listener) throws NacosException {
+        return delegate.fuzzyWatchWithServiceKeys(serviceNamePattern, groupNamePattern, listener);
+    }
+
+    @Override
+    public void cancelFuzzyWatch(String groupNamePattern, FuzzyWatchEventWatcher listener)
+            throws NacosException {
+        delegate.cancelFuzzyWatch(groupNamePattern, listener);
+    }
+
+    @Override
+    public void cancelFuzzyWatch(String serviceNamePattern, String groupNamePattern,
+                                 FuzzyWatchEventWatcher listener) throws NacosException {
+        delegate.cancelFuzzyWatch(serviceNamePattern, groupNamePattern, listener);
     }
 
     @Override

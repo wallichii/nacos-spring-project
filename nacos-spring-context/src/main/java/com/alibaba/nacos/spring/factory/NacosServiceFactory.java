@@ -17,11 +17,16 @@
 package com.alibaba.nacos.spring.factory;
 
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Properties;
 
 import com.alibaba.nacos.api.NacosFactory;
+import com.alibaba.nacos.api.ai.AiFactory;
+import com.alibaba.nacos.api.ai.AiService;
 import com.alibaba.nacos.api.config.ConfigService;
 import com.alibaba.nacos.api.exception.NacosException;
+import com.alibaba.nacos.api.lock.LockService;
+import com.alibaba.nacos.api.lock.NacosLockFactory;
 import com.alibaba.nacos.api.naming.NamingMaintainService;
 import com.alibaba.nacos.api.naming.NamingService;
 
@@ -71,6 +76,31 @@ public interface NacosServiceFactory {
 			throws NacosException;
 
 	/**
+	 * Create {@link AiService} instance (Nacos 3.x new).
+	 *
+	 * @param properties init param
+	 * @return a {@link AiService} instance
+	 * @throws NacosException If creation is failed.
+	 * @since 3.0.0
+	 */
+	default AiService createAiService(Properties properties) throws NacosException {
+		return AiFactory.createAiService(properties);
+	}
+
+	/**
+	 * Create {@link LockService} instance (Nacos 3.x new).
+	 *
+	 * @param properties init param
+	 * @return a {@link LockService} instance
+	 * @throws NacosException If creation is failed.
+	 * @see NacosLockFactory#createLockService(Properties)
+	 * @since 3.0.0
+	 */
+	default LockService createLockService(Properties properties) throws NacosException {
+		return NacosLockFactory.createLockService(properties);
+	}
+
+	/**
 	 * Get all instances of {@link ConfigService}
 	 *
 	 * @return read-only {@link Collection}
@@ -90,5 +120,25 @@ public interface NacosServiceFactory {
 	 * @return read-only {@link Collection}
 	 */
 	Collection<NamingMaintainService> getNamingMaintainService();
+
+	/**
+	 * Get all instances of {@link AiService} (Nacos 3.x new).
+	 *
+	 * @return read-only {@link Collection}, empty if not supported
+	 * @since 3.0.0
+	 */
+	default Collection<AiService> getAiServices() {
+		return Collections.emptyList();
+	}
+
+	/**
+	 * Get all instances of {@link LockService} (Nacos 3.x new).
+	 *
+	 * @return read-only {@link Collection}, empty if not supported
+	 * @since 3.0.0
+	 */
+	default Collection<LockService> getLockServices() {
+		return Collections.emptyList();
+	}
 
 }

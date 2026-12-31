@@ -86,8 +86,18 @@ public class NacosNamespaceHandlerTest
 	@Test
 	public void testGetConfig() throws Exception {
 		configService.publishConfig(DATA_ID, DEFAULT_GROUP, "9527");
-		Assert.assertEquals("9527",
-				configService.getConfig(DATA_ID, DEFAULT_GROUP, 5000));
+		// The Nacos 3.x server dumps a published config into its in-memory cache
+		// asynchronously, so the new content might not be visible immediately.
+		String content = null;
+		long deadline = System.currentTimeMillis() + 15 * 1000L;
+		while (System.currentTimeMillis() < deadline) {
+			content = configService.getConfig(DATA_ID, DEFAULT_GROUP, 5000);
+			if ("9527".equals(content)) {
+				break;
+			}
+			Thread.sleep(100L);
+		}
+		Assert.assertEquals("9527", content);
 	}
 
 	@Test

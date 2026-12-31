@@ -145,11 +145,17 @@ public class NacosPropertySourceTest
 				+ LINE_SEPARATOR + "app.nacosFieldListValueAutoRefreshed=" + VALUE_7 + "," + VALUE_8
 		        + LINE_SEPARATOR + "app.strWithDefaultJsonValue=" + NEW_STR_VALUE);
 
-		Thread.sleep(1000);
+		// wait until the auto-refreshed values are applied
+		long deadline = System.currentTimeMillis() + 15 * 1000L;
+		while (System.currentTimeMillis() < deadline
+				&& !ANOTHER_APP_NAME.equals(app.nacosNameAutoRefreshed)) {
+			Thread.sleep(100L);
+		}
 
-		Assert.assertEquals(APP_NAME, app.name);
+		// @Value fields are refreshed as well by SpringValueAnnotationBeanPostProcessor
+		Assert.assertEquals(ANOTHER_APP_NAME, app.name);
 
-		Assert.assertEquals(APP_NAME, app.nameWithDefaultValue);
+		Assert.assertEquals(ANOTHER_APP_NAME, app.nameWithDefaultValue);
 
 		Assert.assertEquals(ANOTHER_APP_NAME, app.nacosNameAutoRefreshed);
 

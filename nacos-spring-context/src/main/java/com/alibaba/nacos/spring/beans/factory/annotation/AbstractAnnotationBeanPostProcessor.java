@@ -51,6 +51,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -64,7 +65,6 @@ import static com.alibaba.spring.util.AnnotationUtils.getAnnotationAttributes;
 import static java.util.Collections.unmodifiableMap;
 import static org.springframework.aop.support.AopUtils.getTargetClass;
 import static org.springframework.core.BridgeMethodResolver.findBridgedMethod;
-import static org.springframework.core.BridgeMethodResolver.isVisibilityBridgeMethodPair;
 import static org.springframework.core.GenericTypeResolver.resolveTypeArgument;
 
 /**
@@ -242,7 +242,6 @@ public abstract class AbstractAnnotationBeanPostProcessor implements Instantiati
                 if (!isVisibilityBridgeMethodPair(method, bridgedMethod)) {
                     return;
                 }
-
 
                 for (Class<? extends Annotation> annotationType : getAnnotationTypes()) {
 
@@ -640,5 +639,18 @@ public abstract class AbstractAnnotationBeanPostProcessor implements Instantiati
                 return resolveTypeArgument(getTargetClass(bean), field.getDeclaringClass());
             }
         }
+    }
+
+    /**
+     * Inline replacement for deprecated {@code BridgeMethodResolver.isVisibilityBridgeMethodPair}.
+     * Returns {@code true} if the two methods form a valid visibility bridge pair
+     * (same return type and parameter types), or if they are the same method.
+     */
+    private static boolean isVisibilityBridgeMethodPair(Method bridgeMethod, Method bridgedMethod) {
+        if (bridgeMethod == bridgedMethod) {
+            return true;
+        }
+        return bridgeMethod.getReturnType().equals(bridgedMethod.getReturnType())
+                && Arrays.equals(bridgeMethod.getParameterTypes(), bridgedMethod.getParameterTypes());
     }
 }

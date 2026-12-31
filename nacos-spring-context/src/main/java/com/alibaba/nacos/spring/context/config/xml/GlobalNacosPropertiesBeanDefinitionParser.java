@@ -35,6 +35,7 @@ import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.xml.BeanDefinitionParser;
 import org.springframework.beans.factory.xml.ParserContext;
 import org.springframework.core.env.Environment;
+import org.springframework.util.StringUtils;
 import org.w3c.dom.Element;
 
 import com.alibaba.nacos.api.PropertyKeyConst;
@@ -62,8 +63,13 @@ public class GlobalNacosPropertiesBeanDefinitionParser implements BeanDefinition
 				.getReader().getEnvironment();
 
 		properties.setProperty(PropertyKeyConst.ENDPOINT, element.getAttribute(ENDPOINT));
+		// When the namespace attribute is absent, fall back to the same placeholder used by
+		// @NacosProperties, so that the "nacos.namespace" property (system property or
+		// environment variable) is honored consistently.
+		String namespace = element.getAttribute(NAMESPACE);
 		properties.setProperty(PropertyKeyConst.NAMESPACE,
-				element.getAttribute(NAMESPACE));
+				StringUtils.hasText(namespace) ? namespace
+						: NacosProperties.NAMESPACE_PLACEHOLDER);
 		properties.setProperty(PropertyKeyConst.ACCESS_KEY,
 				element.getAttribute(ACCESS_KEY));
 		properties.setProperty(PropertyKeyConst.SECRET_KEY,
